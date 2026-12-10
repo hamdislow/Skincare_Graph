@@ -121,6 +121,8 @@ Dari dalam container:
 
 ## Alur kerja Git
 
+Panduan harian: [`docs/GIT_CHEATSHEET.md`](docs/GIT_CHEATSHEET.md) &middot; versi cetak: [`docs/GIT-Cheatsheet.pdf`](docs/GIT-Cheatsheet.pdf).
+
 Repositori lokal sudah diinisialisasi pada branch `main`. Untuk menghubungkan ke remote:
 
 ```bash
