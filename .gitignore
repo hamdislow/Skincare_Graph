@@ -35,3 +35,4 @@ neo4j_logs/
 .vscode/
 *.csv
 *.csv
+*.csv
