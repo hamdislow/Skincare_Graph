@@ -27,7 +27,7 @@ Spesifikasi minimum yang nyaman: **2 vCPU, 4 GB RAM, 20 GB disk**, Ubuntu 22.04/
 
 ```bash
 sudo apt update
-sudo apt install -y docker.io docker-compose-v2 git
+sudo apt install -y docker.io docker-compose-v2 git make curl
 sudo systemctl enable --now docker
 ```
 
@@ -38,10 +38,12 @@ Clone repository ke `/opt/skincare-graph`:
 ```bash
 sudo git clone https://github.com/hamdislow/Skincare_Graph.git /opt/skincare-graph
 cd /opt/skincare-graph
-cp .env.server.example .env.server
-chmod 600 .env.server
-nano .env.server
+sudo cp .env.server.example .env.server
+sudo chmod 600 .env.server
+sudo nano .env.server
 ```
+
+Repository dan `.env.server` dimiliki root agar systemd (yang berjalan sebagai root) bisa `git pull` tanpa masalah ownership. Perintah server di bawah dijalankan dengan `sudo`.
 
 Isi minimal:
 
@@ -57,8 +59,14 @@ Hindari karakter `/` pada password karena dipakai sebagai pemisah `NEO4J_AUTH`.
 ### 2. Jalankan Neo4j server
 
 ```bash
-docker compose --env-file .env.server -f deploy/docker-compose.server.yml up -d
-docker compose --env-file .env.server -f deploy/docker-compose.server.yml ps
+sudo docker compose --env-file .env.server -f deploy/docker-compose.server.yml up -d
+sudo docker compose --env-file .env.server -f deploy/docker-compose.server.yml ps
+```
+
+Atau lewat Makefile:
+
+```bash
+sudo make server-up
 ```
 
 Cek dari dalam server:
@@ -96,7 +104,7 @@ Server menarik perubahan `main` setiap 5 menit, lalu menerapkan `docker compose 
 
 ```bash
 cd /opt/skincare-graph
-chmod +x deploy/update.sh scripts/*.sh
+sudo chmod +x deploy/update.sh scripts/*.sh
 sudo cp deploy/systemd/skincare-graph-update.service \
         deploy/systemd/skincare-graph-update.timer \
         /etc/systemd/system/
@@ -244,7 +252,7 @@ Tutup tunnel dengan `Ctrl+C`.
 Jika server dan laptop terhubung Tailscale:
 
 1. Di server, set `NEO4J_BIND_IP=<IP Tailscale server>` pada `.env.server`.
-2. Restart: `docker compose --env-file .env.server -f deploy/docker-compose.server.yml up -d`.
+2. Restart: `sudo docker compose --env-file .env.server -f deploy/docker-compose.server.yml up -d`.
 3. Di client, set `NEO4J_REMOTE_URI=bolt://<IP Tailscale server>:7687`.
 4. Tidak perlu `make tunnel`. Pastikan firewall Tailscale membatasi akses hanya anggota kelompok.
 

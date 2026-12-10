@@ -81,9 +81,10 @@ Ringkasan:
 Di server:
 
 ```bash
-cp .env.server.example .env.server
-nano .env.server
-make server-up
+sudo cp .env.server.example .env.server
+sudo chmod 600 .env.server
+sudo nano .env.server
+sudo make server-up
 ```
 
 Di laptop (setelah SSH tunnel tersedia):
