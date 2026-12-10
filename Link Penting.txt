@@ -1,8 +1,0 @@
-dataset =  https://www.kaggle.com/datasets/rhythmghai/ai-skincare-personalization-dataset?select=interactions.csv
-
-ide projek (yang diisi) = https://docs.google.com/document/d/13hxuCTNFD2NYSswn4KVg0qDzqVPl5oFgaTmdnnTtxaA/edit?usp=sharing
-
-ketentuan projek = https://docs.google.com/document/d/1D-avz2WxMWS_IZ764CQC0xZWhZTauTj6IQKHwNvbInI/edit?usp=sharing
-
-template ide projek =
-https://docs.google.com/document/u/0/d/1ktdDdcVXqSpS-786xzyKKW3pm2VTjqhBFYE7bGXBdSk/mobilebasic
