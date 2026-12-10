@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+!.env.server.example
+!.env.remote.example
 .venv/
 venv/
 
@@ -24,9 +26,11 @@ data/raw/*
 data/processed/*
 !data/processed/.gitkeep
 
-# Artefak Neo4j lokal
+# Artefak Neo4j lokal dan backup server
 neo4j_data/
 neo4j_logs/
+backups/
+*.dump
 *.log
 
 # OS dan editor

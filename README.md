@@ -64,6 +64,39 @@ exit
 
 Atau jalankan notebook `notebooks/01_setup_check.ipynb`, lalu buka cell secara berurutan. Notebook tersebut mengecek koneksi Neo4j, versi GDS, dan keberadaan dataset.
 
+## Mode online (Neo4j di server)
+
+Default project tetap memakai Neo4j lokal. Jika kelompok membutuhkan satu database yang tetap hidup saat laptop dimatikan, gunakan mode remote.
+
+Panduan lengkap: [`docs/REMOTE_NEO4J.md`](docs/REMOTE_NEO4J.md).
+
+Ringkasan:
+
+- **Server**: VM dengan Docker Compose (GDS penuh) atau AuraDB Free.
+- **Auto-start**: container memakai `restart: unless-stopped` dan Docker aktif saat boot.
+- **Auto-update**: systemd timer menarik `main` setiap 5 menit lalu menerapkan Compose.
+- **Akses aman**: SSH tunnel atau Tailscale; port Neo4j tidak dibuka ke publik.
+- **Client**: Jupyter lokal terhubung ke Neo4j remote.
+
+Di server:
+
+```bash
+cp .env.server.example .env.server
+nano .env.server
+make server-up
+```
+
+Di laptop (setelah SSH tunnel tersedia):
+
+```bash
+cp .env.remote.example .env.remote
+nano .env.remote
+make tunnel     # terminal 1
+make remote-up  # terminal 2
+```
+
+Jupyter remote memakai port `8889`, tunnel Bolt `17687`, dan tunnel Browser `17474`, jadi tidak bentrok dengan mode lokal (`8888`/`7687`/`7474`).
+
 ## Dataset
 
 1. Buka [halaman dataset Kaggle](https://www.kaggle.com/datasets/rhythmghai/ai-skincare-personalization-dataset?select=interactions.csv) dan unduh `interactions.csv`.
@@ -79,15 +112,22 @@ Dari dalam container:
 
 ```text
 .
-├── .env.example                  # template konfigurasi (aman di-commit)
+├── .env.example                  # konfigurasi lokal
+├── .env.server.example           # template server online
+├── .env.remote.example           # template client remote
 ├── .gitignore
 ├── .dockerignore
 ├── README.md
 ├── Makefile
 ├── pytest.ini
-├── docker-compose.yml            # Neo4j + JupyterLab
+├── docker-compose.yml            # Neo4j + JupyterLab lokal
+├── docker-compose.remote.yml     # Jupyter -> Neo4j online
 ├── docker/python/Dockerfile
 ├── requirements.txt
+├── deploy/
+│   ├── docker-compose.server.yml # Neo4j server
+│   ├── update.sh                 # auto-update server
+│   └── systemd/                  # timer update + backup
 ├── data/
 │   ├── raw/                      # interactions.csv (ignored)
 │   └── processed/                # hasil olahan (ignored)
@@ -98,10 +138,14 @@ Dari dalam container:
 │   ├── db.py                     # driver/session helper
 │   └── paths.py                  # lokasi folder data
 ├── scripts/
-│   └── check_connection.py
+│   ├── check_connection.py
+│   ├── ssh_tunnel.sh
+│   └── backup_neo4j.sh
 ├── tests/
 │   └── test_config.py
-└── docs/superpowers/specs/       # dokumen desain
+└── docs/
+    ├── REMOTE_NEO4J.md           # panduan server online
+    └── superpowers/specs/        # dokumen desain
 ```
 
 ## Perintah yang tersedia
@@ -118,6 +162,16 @@ Dari dalam container:
 | `make neo4j-shell` | Buka `cypher-shell` di container Neo4j |
 | `make test` | Jalankan pytest di container Jupyter |
 | `make clean` | Hentikan container **dan hapus volume data** (destruktif) |
+| `make server-init` | Salin template konfigurasi server |
+| `make server-up` | Jalankan Neo4j server online |
+| `make server-down` | Hentikan Neo4j server |
+| `make server-logs` | Lihat log Neo4j server |
+| `make remote-init` | Salin template konfigurasi client remote |
+| `make remote-up` | Jalankan Jupyter yang terhubung ke Neo4j online |
+| `make remote-down` | Hentikan Jupyter remote |
+| `make remote-logs` | Lihat log Jupyter remote |
+| `make tunnel` | Buka SSH tunnel ke server (butuh `REMOTE_HOST`) |
+| `make backup` | Backup database Neo4j server |
 
 ## Alur kerja Git
 

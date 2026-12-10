@@ -1,5 +1,7 @@
 """Cek koneksi Neo4j dan tampilkan versi server serta GDS."""
 
+from neo4j.exceptions import Neo4jError
+
 from skincare_graph.config import get_neo4j_config
 from skincare_graph.db import neo4j_session
 
@@ -18,12 +20,14 @@ def main() -> None:
         if server:
             print(f"Neo4j : {server['name']} {server['version']} ({server['edition']})")
 
-        gds = session.run(
-            "CALL gds.version() YIELD gdsVersion RETURN gdsVersion"
-        ).single()
-
-        if gds:
-            print(f"GDS   : {gds['gdsVersion']}")
+        try:
+            gds = session.run(
+                "CALL gds.version() YIELD gdsVersion RETURN gdsVersion"
+            ).single()
+            if gds:
+                print(f"GDS   : {gds['gdsVersion']}")
+        except Neo4jError as exc:
+            print(f"GDS   : tidak tersedia ({exc.code})")
 
     print("Koneksi berhasil.")
 

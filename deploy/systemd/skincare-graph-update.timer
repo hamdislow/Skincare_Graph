@@ -1,0 +1,10 @@
+[Unit]
+Description=Jalankan update Skincare Graph setiap 5 menit
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Unit=skincare-graph-update.service
+
+[Install]
+WantedBy=timers.target
