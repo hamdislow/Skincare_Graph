@@ -33,3 +33,4 @@ neo4j_logs/
 .DS_Store
 .idea/
 .vscode/
+*.csv
