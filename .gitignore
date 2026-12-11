@@ -2,8 +2,6 @@
 .env
 .env.*
 !.env.example
-!.env.server.example
-!.env.remote.example
 .venv/
 venv/
 
