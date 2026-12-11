@@ -135,9 +135,9 @@ pre-commit install
 nbstripout --install             # buang output otomatis saat commit
 
 # konflik notebook: jangan merge isi JSON-nya
-git checkout --ours notebooks/01_setup_check.ipynb
+git checkout --ours notebooks/02_import_dan_eksplorasi.ipynb
 # atau
-git checkout --theirs notebooks/01_setup_check.ipynb
+git checkout --theirs notebooks/02_import_dan_eksplorasi.ipynb
 # lalu jalankan ulang notebook, commit hasilnya
 ```
 
