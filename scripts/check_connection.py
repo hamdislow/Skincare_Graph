@@ -2,16 +2,15 @@
 
 from neo4j.exceptions import Neo4jError
 
-from skincare_graph.config import get_neo4j_config
-from skincare_graph.db import neo4j_session
+from skincare_graph.db import Neo4jConfig, session
 
 
 def main() -> None:
-    config = get_neo4j_config()
+    config = Neo4jConfig.from_env()
     print(f"Menghubungkan ke {config.uri} (database: {config.database}) ...")
 
-    with neo4j_session(config) as session:
-        server = session.run(
+    with session(config) as neo4j_session:
+        server = neo4j_session.run(
             "CALL dbms.components() "
             "YIELD name, versions, edition "
             "RETURN name, versions[0] AS version, edition"
@@ -21,7 +20,7 @@ def main() -> None:
             print(f"Neo4j : {server['name']} {server['version']} ({server['edition']})")
 
         try:
-            gds = session.run(
+            gds = neo4j_session.run(
                 "CALL gds.version() YIELD gdsVersion RETURN gdsVersion"
             ).single()
             if gds:
