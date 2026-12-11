@@ -1,222 +1,173 @@
 # Skincare Graph
 
-Scaffold proyek **Graf Sains Data** untuk menganalisis dataset [AI Skincare Personalization](https://www.kaggle.com/datasets/rhythmghai/ai-skincare-personalization-dataset?select=interactions.csv) sebagai graf.
+Proyek Sains Data (Semester 5): sistem rekomendasi skincare yang menggabungkan
+**graf Neo4j**, **content-based filtering**, dan **collaborative filtering**.
 
-Repositori ini baru berisi **infrastruktur dan struktur project**: environment Python, Neo4j, JupyterLab, konfigurasi, serta Git. Pipeline analisis dan model (misalnya link prediction) ditambahkan pada tahap berikutnya.
+Pertanyaan yang dijawab: *produk apa yang cocok untuk seorang pengguna
+berdasarkan profil kulitnya dan selera pengguna lain?*
 
-## Stack
+## Hasil
 
-| Komponen | Versi / keterangan |
-|---|---|
-| Python | 3.12 (di dalam container) |
-| Neo4j | 5.26 Community + APOC + Graph Data Science |
-| JupyterLab | 4.x |
-| Docker | Docker Engine + Compose plugin |
-| Git | Branch utama `main` |
+Evaluasi leave-one-out pada **3.798 pengguna** (satu produk uji per pengguna,
+rating uji ≥ 4 dianggap relevan):
 
-## Prasyarat
+| Model | Precision@10 | Recall@10 | NDCG@10 | HitRate@10 | Coverage |
+|---|---:|---:|---:|---:|---:|
+| **Hybrid+Prior (γ=0,5; β=0,3)** | **0,0042** | **0,0424** | **0,0194** | **0,0424** | 0,967 |
+| Popularity | 0,0037 | 0,0374 | 0,0175 | 0,0374 | 0,038 |
+| Hybrid (CBF+ItemCF) | 0,0037 | 0,0374 | 0,0163 | 0,0374 | 1,000 |
+| CBF | 0,0034 | 0,0345 | 0,0152 | 0,0345 | 1,000 |
+| UserCF | 0,0025 | 0,0250 | 0,0117 | 0,0250 | 1,000 |
+| ItemCF | 0,0017 | 0,0169 | 0,0076 | 0,0169 | 1,000 |
 
-- Docker Engine dan Docker Compose plugin sudah terpasang.
-- Git sudah terpasang.
-- Akun Kaggle untuk mengunduh dataset.
+Model final memakai:
 
-## Mulai cepat
-
-```bash
-# 1. Siapkan konfigurasi lokal
-cp .env.example .env
-
-# 2. Sesuaikan password/token di .env
-#    Docker rootful: set JUPYTER_UID dan JUPYTER_GID = 1000
-
-# 3. Build image Python
-make init
-
-# 4. Jalankan Neo4j + JupyterLab
-make up
-
-# 5. Cek status (Neo4j healthy, Jupyter running)
-make ps
+```text
+skor = (1 - β) × ((1 - γ) × CBF + γ × kualitas_produk) + β × ItemCF
 ```
 
-Start pertama membutuhkan waktu lebih lama karena Neo4j mengunduh plugin APOC dan GDS (bisa beberapa menit, tergantung koneksi). Pantau dengan `make logs`.
+`β = 0,3` dan `γ = 0,5` dipilih pada **validation set**, bukan test set.
 
-### Akses layanan
+NDCG terlihat kecil karena hanya ada **satu** produk uji per pengguna dan
+katalog berisi 600 produk. Yang penting adalah perbandingan antar model.
 
-| Layanan | URL | Kredensial |
-|---|---|---|
-| JupyterLab | <http://localhost:8888> | token `JUPYTER_TOKEN` di `.env` |
-| Neo4j Browser | <http://localhost:7474> | user/password `NEO4J_USER` / `NEO4J_PASSWORD` di `.env` |
-| Neo4j Bolt | `bolt://localhost:7687` | sama seperti di atas |
+## Skema graf
 
-Port hanya di-bind ke `127.0.0.1`, jadi tidak terbuka ke jaringan lain.
-
-Heap Neo4j default dibatasi 1 GB (`NEO4J_HEAP_MAX`) karena project ini cukup ringan. Jika RAM mencukupi, nilainya bisa dinaikkan di `.env`.
-
-### Verifikasi environment
-
-```bash
-make shell
-python scripts/check_connection.py
-pytest -q
-exit
+```text
+(:User {userId, age, skinType, ...})
+    │
+    │ :RATED {rating}
+    ▼
+(:Product {productId, brand, price})
+    ├── :MADE_BY ──▶ (:Brand {name})
+    └── :CONTAINS ─▶ (:Ingredient {name})
 ```
 
-Atau jalankan notebook `notebooks/01_setup_check.ipynb`, lalu buka cell secara berurutan. Notebook tersebut mengecek koneksi Neo4j, versi GDS, dan keberadaan dataset.
-
-## Mode online (Neo4j di server)
-
-Default project tetap memakai Neo4j lokal. Jika kelompok membutuhkan satu database yang tetap hidup saat laptop dimatikan, gunakan mode remote.
-
-Panduan lengkap: [`docs/REMOTE_NEO4J.md`](docs/REMOTE_NEO4J.md).
-
-Ringkasan:
-
-- **Server**: VM dengan Docker Compose (GDS penuh) atau AuraDB Free.
-- **Auto-start**: container memakai `restart: unless-stopped` dan Docker aktif saat boot.
-- **Auto-update**: systemd timer menarik `main` setiap 5 menit lalu menerapkan Compose.
-- **Akses aman**: SSH tunnel atau Tailscale; port Neo4j tidak dibuka ke publik.
-- **Client**: Jupyter lokal terhubung ke Neo4j remote.
-
-Di server:
-
-```bash
-sudo cp .env.server.example .env.server
-sudo chmod 600 .env.server
-sudo nano .env.server
-sudo make server-up
-```
-
-Di laptop (setelah SSH tunnel tersedia):
-
-```bash
-cp .env.remote.example .env.remote
-nano .env.remote
-make tunnel     # terminal 1
-make remote-up  # terminal 2
-```
-
-Jupyter remote memakai port `8889`, tunnel Bolt `17687`, dan tunnel Browser `17474`, jadi tidak bentrok dengan mode lokal (`8888`/`7687`/`7474`).
-
-## Dataset
-
-1. Buka [halaman dataset Kaggle](https://www.kaggle.com/datasets/rhythmghai/ai-skincare-personalization-dataset?select=interactions.csv) dan unduh `interactions.csv`.
-2. Letakkan file di `data/raw/interactions.csv`.
-3. File dataset **tidak di-commit** ke Git (lihat `.gitignore`).
-
-Dari dalam container:
-
-- JupyterLab: `data/raw/interactions.csv`
-- Neo4j `LOAD CSV`: `/import/interactions.csv` (folder `data/` di-mount ke `/import`)
+**15.610 node** = 15.000 user + 600 produk + 5 brand + 5 bahan.
+**76.820 relasi** = 75.000 `RATED` + 1.220 `CONTAINS` + 600 `MADE_BY`.
 
 ## Struktur project
 
 ```text
 .
-├── .env.example                  # konfigurasi lokal
-├── .env.server.example           # template server online
-├── .env.remote.example           # template client remote
-├── .gitignore
-├── .dockerignore
 ├── README.md
 ├── Makefile
-├── pytest.ini
-├── docker-compose.yml            # Neo4j + JupyterLab lokal
-├── docker-compose.remote.yml     # Jupyter -> Neo4j online
-├── docker/python/Dockerfile
+├── docker-compose.yml          # Neo4j + JupyterLab
 ├── requirements.txt
-├── deploy/
-│   ├── docker-compose.server.yml # Neo4j server
-│   ├── update.sh                 # auto-update server
-│   └── systemd/                  # timer update + backup
-├── data/
-│   ├── raw/                      # interactions.csv (ignored)
-│   └── processed/                # hasil olahan (ignored)
-├── notebooks/
-│   └── 01_setup_check.ipynb
+├── pytest.ini
+├── cypher/
+│   ├── 01_schema.cypher        # constraint + index
+│   ├── 02_import.cypher        # import CSV -> graf
+│   └── 03_eksplorasi.cypher    # query eksplorasi
+├── data/                       # raw/ dan processed/ tidak di-commit
+├── notebooks/                  # 00 unduh, 01 EDA, 02 graf, 03 model, 04 GDS
+├── scripts/check_connection.py
 ├── src/skincare_graph/
-│   ├── config.py                 # konfigurasi Neo4j dari env
-│   ├── db.py                     # driver/session helper
-│   └── paths.py                  # lokasi folder data
-├── scripts/
-│   ├── check_connection.py
-│   ├── ssh_tunnel.sh
-│   └── backup_neo4j.sh
-├── tests/
-│   └── test_config.py
-└── docs/
-    ├── REMOTE_NEO4J.md           # panduan server online
-    └── superpowers/specs/        # dokumen desain
+│   ├── data.py                 # load, validasi, split
+│   ├── features.py             # fitur produk + profil user
+│   ├── models.py               # semua model rekomendasi
+│   ├── metrics.py              # metrik ranking
+│   └── db.py                   # koneksi Neo4j
+├── tests/                      # pytest: data, features, models, metrics
+└── docker/python/Dockerfile
 ```
 
-## Perintah yang tersedia
+## Menjalankan
+
+Prasyarat: **Docker** + plugin **Docker Compose**.
+
+```bash
+make init    # salin .env dan build image
+make up      # jalankan Neo4j + JupyterLab
+```
+
+Buka <http://localhost:8888/lab?token=skincare-graph-dev>, lalu jalankan
+notebook berurutan:
+
+| Notebook | Isi | Butuh Neo4j? |
+|---|---|---|
+| `00_download_dataset.ipynb` | unduh dataset ke `data/raw/` | tidak |
+| `01_eda.ipynb` | eksplorasi dan kualitas data | tidak |
+| `02_import_dan_eksplorasi.ipynb` | bangun graf + query Cypher | ya |
+| `03_rekomendasi.ipynb` | latih, tuning, evaluasi model | tidak |
+| `04_gds.ipynb` | WCC, degree, PageRank, node similarity | ya |
+
+Hasil evaluasi disimpan ke `data/processed/hasil_evaluasi.csv`.
+
+```bash
+make test    # pytest di container
+make down    # hentikan container (data aman)
+make clean   # hapus container + volume (database kosong)
+```
+
+## Dataset
+
+- Sumber: [AI Skincare Personalization Dataset](https://www.kaggle.com/datasets/rhythmghai/ai-skincare-personalization-dataset)
+- Lisensi: **CC0 (public domain)**
+- 15.000 user, 600 produk, 75.000 rating; setiap user punya tepat 5 rating
+- Data mentah **tidak di-commit**. Kalau notebook 00 gagal mengunduh, unduh
+  manual dari Kaggle lalu salin `users.csv`, `products.csv`, dan
+  `interactions.csv` ke `data/raw/`.
+
+## Perintah Make
 
 | Perintah | Fungsi |
 |---|---|
-| `make init` | Salin `.env.example` ke `.env` (jika belum ada) dan build image |
-| `make up` | Jalankan semua service di background |
-| `make down` | Hentikan dan hapus container (volume data tetap) |
-| `make restart` | Restart container |
-| `make ps` | Lihat status container |
-| `make logs` | Ikuti log semua service |
-| `make shell` | Masuk ke shell container Jupyter |
-| `make neo4j-shell` | Buka `cypher-shell` di container Neo4j |
-| `make test` | Jalankan pytest di container Jupyter |
-| `make clean` | Hentikan container **dan hapus volume data** (destruktif) |
-| `make server-init` | Salin template konfigurasi server |
-| `make server-up` | Jalankan Neo4j server online |
-| `make server-down` | Hentikan Neo4j server |
-| `make server-logs` | Lihat log Neo4j server |
-| `make remote-init` | Salin template konfigurasi client remote |
-| `make remote-up` | Jalankan Jupyter yang terhubung ke Neo4j online |
-| `make remote-down` | Hentikan Jupyter remote |
-| `make remote-logs` | Lihat log Jupyter remote |
-| `make tunnel` | Buka SSH tunnel ke server (butuh `REMOTE_HOST`) |
-| `make backup` | Backup database Neo4j server |
+| `make init` | salin `.env.example` → `.env`, build image |
+| `make up` / `make down` | jalankan / hentikan container |
+| `make logs` / `make ps` | lihat log / status container |
+| `make shell` | masuk ke container Jupyter |
+| `make neo4j-shell` | buka `cypher-shell` |
+| `make test` | jalankan pytest di container |
+| `make clean` | hapus container **dan volume** |
 
-## Alur kerja Git
+## Modul Python
 
-Panduan harian: [`docs/GIT_CHEATSHEET.md`](docs/GIT_CHEATSHEET.md) &middot; versi cetak: [`docs/GIT-Cheatsheet.pdf`](docs/GIT-Cheatsheet.pdf).
+| Modul | Tanggung jawab |
+|---|---|
+| `data.py` | muat CSV, validasi, split leave-one-out |
+| `features.py` | bahan/brand/harga produk, profil user, aturan keamanan |
+| `models.py` | Popularity, CBF, ItemCF, UserCF, Hybrid, Hybrid+Prior |
+| `metrics.py` | Precision, Recall, NDCG, HitRate, Coverage |
+| `db.py` | konfigurasi Neo4j, query, eksekusi file `.cypher` |
 
-Repositori lokal sudah diinisialisasi pada branch `main`. Untuk menghubungkan ke remote:
+Semua model memakai antarmuka yang sama:
 
-```bash
-git remote add origin <URL_REPOSITORI>
-git push -u origin main
+```python
+from skincare_graph import models
+
+model = models.Hybrid(cbf, item_cf, beta=0.3)
+model.top_k(user_id=1, k=10)   # -> daftar Product_ID
 ```
 
-Saran alur kerja kelompok:
+## Cypher
+
+Urutan eksekusi: `01_schema.cypher` → `02_import.cypher` →
+`03_eksplorasi.cypher`. Import bersifat idempoten (`MERGE`), jadi aman
+dijalankan berulang. Notebook 02 menjalankan file 01 dan 02 otomatis.
 
 ```bash
-git switch -c feature/inspeksi-dataset
-# ...kerjakan perubahan...
-git add .
-git commit -m "feat: tambahkan inspeksi awal dataset"
-git push -u origin feature/inspeksi-dataset
+make neo4j-shell
 ```
-
-Hal yang tidak boleh di-commit: `.env`, isi `data/raw/`, `data/processed/`, dan checkpoint notebook.
 
 ## Troubleshooting
 
-**Neo4j belum sehat saat start pertama**
-Plugin GDS cukup besar. Pantau dengan `make logs`; tunggu beberapa menit. Jika unduhan gagal karena jaringan, restart dengan `docker compose restart neo4j`.
+**Neo4j tidak sehat / auth gagal.** Password hanya dipakai saat volume pertama
+kali dibuat. Kalau `.env` diubah setelah itu, reset dengan `make clean && make up`
+(menghapus seluruh data Neo4j).
 
-**Port sudah dipakai**
-Ubah port di `docker-compose.yml` (bagian `ports`), misalnya `127.0.0.1:7475:7474`. Cek pemakai port dengan `ss -ltnp | grep -E '7474|7687|8888'`.
+**Port 7474, 7687, atau 8888 dipakai.** Hentikan service lain atau ubah
+pemetaan port di `docker-compose.yml`.
 
-**Password Neo4j diubah tetapi tidak berlaku**
-Password hanya dipakai saat volume Neo4j pertama kali dibuat. Untuk mengatur ulang dari awal, jalankan `make clean` (menghapus semua data Neo4j), lalu `make up`.
+**File notebook dimiliki `root`.** Set `JUPYTER_UID=1000` dan `JUPYTER_GID=1000`
+di `.env`, lalu `make down && make up`.
 
-**File notebook dimiliki `root`**
-Di Docker rootless, container root dipetakan ke user host sehingga file tetap milikmu. Di Docker rootful, set `JUPYTER_UID=1000` dan `JUPYTER_GID=1000` di `.env`, lalu jalankan `docker compose up -d --force-recreate jupyter`. Untuk file yang sudah terlanjur dimiliki root: `sudo chown -R "$USER:$USER" .`
+**GDS tidak ditemukan.** Plugin dipasang otomatis oleh `docker-compose.yml`.
+Cek dengan `python scripts/check_connection.py` di container.
 
-**GDS tidak tersedia**
-Cek `docker compose logs neo4j`. Pastikan container dapat mengunduh plugin, lalu jalankan `make shell` dan `python scripts/check_connection.py`.
+## Catatan
 
-## Tahap berikutnya
-
-1. Inspeksi `interactions.csv` dan tentukan skema node/edge.
-2. Impor data ke Neo4j (Python atau `LOAD CSV`).
-3. Eksplorasi graf dan visualisasi.
-4. Definisikan tugas graf (link prediction / node classification) dan metrik evaluasi.
+- Analisis memakai seluruh 75.000 interaksi di Neo4j; train/test split hanya
+  dilakukan di Python agar graf tetap lengkap.
+- Proyek ini fokus pada analisis lokal; tidak ada infrastruktur server/remote.
+- Panduan Git singkat: `docs/GIT_CHEATSHEET.md`.
